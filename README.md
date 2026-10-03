@@ -114,6 +114,78 @@ console.log(formatReport(validate(bad, schema)));
 
 ---
 
+## 📮 Postman Integration
+
+Postman can import public npm packages in scripts with `pm.require`.
+
+### Basic usage (Tests tab)
+```javascript
+const { createPostmanAsserter } = pm.require('npm:@omar_kader/apis-response-validator@1.1.6');
+const { assertFields } = createPostmanAsserter(pm);
+
+assertFields(pm.response.json(), {
+  'error': 'boolean',
+  'statusCode': 'number',
+  'message': 'string',
+  'data.customerId': 'string',
+  'data.ongoingRideDetails.rideId': 'string|null',
+  'data.communication.screenMessages': {
+    type: 'array',
+    items: { 'id': 'string', 'imageUrl': 'string|null?' }
+  }
+});
+```
+**`assertFields` behavior:**
+- Prints the report to the Postman Console (*View → Show Postman Console*)
+- Registers two tests: *All required fields exist* and *All fields have expected types*
+- Never throws, so the rest of your script still runs
+- Returns the same `Result` object as `validate`
+
+### Custom test with `validate`
+```javascript
+const { validate, formatReport } = pm.require('npm:@omar_kader/apis-response-validator@1.0.0');
+
+const result = validate(pm.response.json(), schema);
+
+pm.test('Response shape is valid', () => {
+  pm.expect(result.valid, formatReport(result)).to.be.true;
+});
+```
+
+### Postman Notes
+- **Pin an exact version** (`@1.0.0`). Postman doesn't support version ranges or tags. If you omit the version, the latest one is used, tracked per Postman app.
+- **Newman does not support external packages.** Postman's docs list the Collection Runner, monitors, and the Postman CLI as supported, and Newman as unsupported.
+- Public npm packages are importable on any plan. See [Postman's docs on external registries](https://learning.postman.com/docs/tests-and-scripts/write-scripts/packages/external-package-registries).
+
+---
+
+## 🐶 Apidog Integration
+
+Apidog can import public npm packages in scripts with `$$.liveRequire`.
+
+
+```javascript
+$$.liveRequire("@omar_kader/apis-response-validator", (pkg) => {
+    const { createPostmanAsserter } = pkg;
+
+    const { assertFields } = createPostmanAsserter(pm);
+
+    assertFields(pm.response.json(), {
+      'error': 'boolean',
+      'statusCode': 'number',
+      'message': 'string',
+      'data.customerId': 'string',
+      'data.ongoingRideDetails.rideId': 'string|null',
+      'data.communication.screenMessages': {
+        type: 'array',
+        items: { 'id': 'string', 'imageUrl': 'string|null?' }
+      }
+    });
+});
+```
+
+---
+
 ## 📖 Schema Reference
 
 A schema is a flat object. Keys are dot paths, and values are specs.
@@ -347,53 +419,6 @@ test('dashboard shape', async ({ request }) => {
   assertValid(await res.json(), schema);
 });
 ```
-
----
-
-## 📮 Postman Integration
-
-Postman can import public npm packages in scripts with `pm.require`.
-
-### Basic usage (Tests tab)
-```javascript
-const { createPostmanAsserter } = pm.require('npm:@omar_kader/apis-response-validator@1.1.6');
-const { assertFields } = createPostmanAsserter(pm);
-
-pm.test('Status code is 200', () => pm.response.to.have.status(200));
-
-assertFields(pm.response.json(), {
-  'error': 'boolean',
-  'statusCode': 'number',
-  'message': 'string',
-  'data.customerId': 'string',
-  'data.ongoingRideDetails.rideId': 'string|null',
-  'data.communication.screenMessages': {
-    type: 'array',
-    items: { 'id': 'string', 'imageUrl': 'string|null?' }
-  }
-});
-```
-**`assertFields` behavior:**
-- Prints the report to the Postman Console (*View → Show Postman Console*)
-- Registers two tests: *All required fields exist* and *All fields have expected types*
-- Never throws, so the rest of your script still runs
-- Returns the same `Result` object as `validate`
-
-### Custom test with `validate`
-```javascript
-const { validate, formatReport } = pm.require('npm:@omar_kader/apis-response-validator@1.0.0');
-
-const result = validate(pm.response.json(), schema);
-
-pm.test('Response shape is valid', () => {
-  pm.expect(result.valid, formatReport(result)).to.be.true;
-});
-```
-
-### Postman Notes
-- **Pin an exact version** (`@1.0.0`). Postman doesn't support version ranges or tags. If you omit the version, the latest one is used, tracked per Postman app.
-- **Newman does not support external packages.** Postman's docs list the Collection Runner, monitors, and the Postman CLI as supported, and Newman as unsupported.
-- Public npm packages are importable on any plan. See [Postman's docs on external registries](https://learning.postman.com/docs/tests-and-scripts/write-scripts/packages/external-package-registries).
 
 ---
 
