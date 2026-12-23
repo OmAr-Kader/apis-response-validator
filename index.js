@@ -349,14 +349,40 @@ const resolve = (obj, path) => {
   return { exists: true, value: cur };
 };
 
-// spec: 'type' | 'a|b' | 'type?' (optional) | null/'any' | { type?, items }
+const KNOWN_TYPES = new Set(['string', 'number', 'boolean', 'object', 'array', 'null', 'any']);
+
+// Enum tokens are written as pipe-separated literals, e.g. 'off|short|long'.
+// They may be JSON primitives: quote a token to force it to stay a string
+// (e.g. '"1"|"true"'), otherwise numbers/booleans/null are parsed as JSON.
+const parseEnumToken = (token) => {
+  const t = token.trim();
+  if (t.length >= 2 && t[0] === '"' && t[t.length - 1] === '"') {
+    try { return JSON.parse(t); } catch (_) { return t.slice(1, -1); }
+  }
+  if (t.length >= 2 && t[0] === "'" && t[t.length - 1] === "'") {
+    return t.slice(1, -1);
+  }
+  try {
+    const parsed = JSON.parse(t);
+    if (parsed === null || typeof parsed === 'number' || typeof parsed === 'boolean' || typeof parsed === 'string') {
+      return parsed;
+    }
+  } catch (_) {}
+  return t;
+};
+
+// spec: 'type' | 'a|b' (types or enum literals) | 'type?' (optional) | null/'any' | { type?, items }
 const parseSpec = (spec) => {
   if (spec === null || spec === undefined) spec = 'any';
   if (typeof spec === 'string') spec = { type: spec };
-  let type = spec.type || (spec.items ? 'array' : 'any');
+  let type = String(spec.type || (spec.items ? 'array' : 'any')).trim();
   const optional = type.endsWith('?');
-  if (optional) type = type.slice(0, -1);
-  return { types: type.split('|'), optional, items: spec.items };
+  if (optional) type = type.slice(0, -1).trim();
+  const tokens = type.split('|').map((t) => t.trim()).filter(Boolean);
+  const enumValues = tokens.some((t) => !KNOWN_TYPES.has(t))
+    ? tokens.map(parseEnumToken)
+    : null;
+  return { types: tokens, optional, items: spec.items, enumValues };
 };
 
 // Tree of declared paths. Each node carries its child paths (`children`) plus,
@@ -424,7 +450,7 @@ const findExtras = (obj, tree, base, out) => {
 const check = (node, schema, base, r) => {
   Object.entries(schema).forEach(([path, rawSpec]) => {
     const full = base + path;
-    const { types, optional, items } = parseSpec(rawSpec);
+    const { types, optional, items, enumValues } = parseSpec(rawSpec);
     const res = resolve(node, path);
 
     if (!res.exists) {
@@ -433,7 +459,12 @@ const check = (node, schema, base, r) => {
     }
 
     const actual = typeOf(res.value);
-    if (!types.includes('any') && !types.includes(actual)) {
+    if (enumValues) {
+      if (!enumValues.some((v) => v === res.value)) {
+        r.wrongType.push(`${full} (expected ${types.join('|')}, got ${actual})`);
+        return;
+      }
+    } else if (!types.includes('any') && !types.includes(actual)) {
       r.wrongType.push(`${full} (expected ${types.join('|')}, got ${actual})`);
       return;
     }

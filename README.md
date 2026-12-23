@@ -194,6 +194,8 @@ A schema is a flat object. Keys are dot paths, and values are specs.
 |---|---|
 | `'string'`, `'number'`, `'boolean'`, `'object'`, `'array'`, `'null'` | Required field of that type |
 | `'string\|number'` | Required, any one of the listed types |
+| `'off\|short\|long'` | Required enum: value must be one of the listed literals |
+| `'off\|short\|long?'` | Optional enum |
 | `'string?'` | Optional: may be absent, but if present it must match |
 | `'string\|null?'` | Optional and nullable |
 | `'any'` or `null` | Required, any value (existence only) |
@@ -251,6 +253,24 @@ const schema = { rideId: 'string|null', value: 'string|number' };
 validate({ rideId: null, value: 'x' }, schema);   // valid
 validate({ rideId: 5,    value: 1   }, schema);   // ⚠️ rideId (expected string|null, got number)
 ```
+
+### Enums: literal values `a|b|c`
+If any token is not a known type name (`string`, `number`, `boolean`, `object`, `array`, `null`, `any`), the whole spec is treated as an enum of literal values:
+```javascript
+const schema = { maintenance_mode: 'off|short|long' };
+validate({ maintenance_mode: 'off' }, schema);       // valid
+validate({ maintenance_mode: 'invalid' }, schema);   // ⚠️ maintenance_mode (expected off|short|long, got string)
+validate({}, { maintenance_mode: 'off|short|long?' }); // valid: optional
+```
+Tokens are parsed as JSON primitives when possible (`1`, `true`, `null`). Quote a token to force it to stay a string:
+```javascript
+validate({ code: 1 },      { code: '1|2|3' });       // valid
+validate({ code: '1' },    { code: '"1"|"2"|"3"' }); // valid
+validate({ enabled: true }, { enabled: 'true|false' }); // valid
+validate({ mode: null },   { mode: 'off|short|null' }); // valid
+```
+Known type names can also be enum literals when quoted: `'"string"|"number"'`.
+> **Note:** Schema Generator still infers only the observed type (e.g. `'string'`); it does not generate enum specs.
 
 ### Optional fields: `?`
 Absent is fine. If present, the type must match.
@@ -427,7 +447,7 @@ test('dashboard shape', async ({ request }) => {
 - **Existence** means the key is present (own property). `null`, `0`, `false`, `''`, and `[]` all count as existing. Inherited keys like `constructor` do not.
 - **`null` is its own type.** A nullable field needs `|null`.
 - **Numbers:** integers and floats are both `number`.
-- **Unknown type names** never match. A typo like `'str'` is reported as `a (expected str, got string)`.
+- **Unknown type names become enum literals.** A spec whose tokens are all known types is a type union; if any token isn't a known type, the whole spec is an enum. A typo like `'str'` therefore only matches the literal string `"str"`; quote a known type name (`'"string"'`) to use it as an enum literal.
 - **Keys that contain a literal `.`** are not supported, because `.` is the path separator.
 - **`items` validates objects only.** An array of primitives (`['a', 'b']`) can only be checked as `'array'`. If you use `items` on one, each element is reported as `(expected object, got string)`.
 - **Empty arrays pass** and validate nothing.
