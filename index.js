@@ -447,6 +447,15 @@ const findExtras = (obj, tree, base, out) => {
   });
 };
 
+const formatEnumValue = (v) => {
+  try {
+    const s = JSON.stringify(v);
+    return s === undefined ? String(v) : s;
+  } catch (_) {
+    return String(v);
+  }
+};
+
 const check = (node, schema, base, r) => {
   Object.entries(schema).forEach(([path, rawSpec]) => {
     const full = base + path;
@@ -461,7 +470,7 @@ const check = (node, schema, base, r) => {
     const actual = typeOf(res.value);
     if (enumValues) {
       if (!enumValues.some((v) => v === res.value)) {
-        r.wrongType.push(`${full} (expected ${types.join('|')}, got ${actual})`);
+        r.missing.push(`${full} (expected ${types.join('|')}, got ${formatEnumValue(res.value)})`);
         return;
       }
     } else if (!types.includes('any') && !types.includes(actual)) {

@@ -259,7 +259,7 @@ If any token is not a known type name (`string`, `number`, `boolean`, `object`, 
 ```javascript
 const schema = { maintenance_mode: 'off|short|long' };
 validate({ maintenance_mode: 'off' }, schema);       // valid
-validate({ maintenance_mode: 'invalid' }, schema);   // ⚠️ maintenance_mode (expected off|short|long, got string)
+validate({ maintenance_mode: 'invalid' }, schema);   // ❌ Missing fields: maintenance_mode (expected off|short|long, got "invalid")
 validate({}, { maintenance_mode: 'off|short|long?' }); // valid: optional
 ```
 Tokens are parsed as JSON primitives when possible (`1`, `true`, `null`). Quote a token to force it to stay a string:
@@ -270,6 +270,7 @@ validate({ enabled: true }, { enabled: 'true|false' }); // valid
 validate({ mode: null },   { mode: 'off|short|null' }); // valid
 ```
 Known type names can also be enum literals when quoted: `'"string"|"number"'`.
+An enum value that isn't in the allowed list is reported under **Missing fields** (with the expected enum and actual value), not under Type mismatches.
 > **Note:** Schema Generator still infers only the observed type (e.g. `'string'`); it does not generate enum specs.
 
 ### Optional fields: `?`
